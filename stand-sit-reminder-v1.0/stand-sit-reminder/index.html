@@ -98,9 +98,37 @@
           </div>
           <p class="setting-description">Choose how the app gets your attention.</p>
           <label class="toggle-row">
-            <span class="toggle-copy"><span class="toggle-title">Sound alert</span><span class="toggle-subtitle">A short chime on each reminder</span></span>
+            <span class="toggle-copy"><span class="toggle-title">Sound alert</span><span class="toggle-subtitle">Longer ringing sound for better attention</span></span>
             <input id="soundToggle" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
           </label>
+          <div class="sound-options" id="soundOptions">
+            <label class="sound-control">
+              <span>Alert style</span>
+              <select id="soundStyle">
+                <option value="ringtone">Ringtone-style ring</option>
+                <option value="alarm">Urgent alarm</option>
+                <option value="chime">Long chime</option>
+                <option value="custom">My audio file</option>
+              </select>
+            </label>
+            <label class="sound-control">
+              <span>Ring duration</span>
+              <select id="soundDuration">
+                <option value="4">4 seconds</option>
+                <option value="8" selected>8 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="12">12 seconds</option>
+              </select>
+            </label>
+            <div class="custom-sound-row" id="customSoundRow" hidden>
+              <label class="custom-file-label" for="customSoundFile">Choose audio from this device</label>
+              <input id="customSoundFile" type="file" accept="audio/*">
+              <div class="custom-sound-status" id="customSoundStatus">No personal audio selected.</div>
+              <button class="clear-sound-button" id="clearCustomSound" type="button">Remove audio</button>
+            </div>
+            <button class="test-sound-button" id="testSoundButton" type="button">▶ Test selected sound</button>
+            <p class="sound-note">The ringtone-style sound plays for the selected duration while this app is active. Your device's separate notification tone is controlled by its own sound settings.</p>
+          </div>
           <label class="toggle-row">
             <span class="toggle-copy"><span class="toggle-title">Desktop / phone notification</span><span class="toggle-subtitle" id="notificationStatus">Allow notifications to show alerts</span></span>
             <input id="notificationToggle" type="checkbox" checked><span class="switch" aria-hidden="true"></span>

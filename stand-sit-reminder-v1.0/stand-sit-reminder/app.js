@@ -15,6 +15,10 @@ const els = {
   start: $('startButton'), pause: $('pauseButton'), stop: $('stopButton'), sessionNote: $('sessionNote'),
   interval: $('intervalInput'), intervalHint: $('intervalHint'), sound: $('soundToggle'),
   notification: $('notificationToggle'), notificationStatus: $('notificationStatus'),
+  soundOptions: $('soundOptions'), soundStyle: $('soundStyle'), soundDuration: $('soundDuration'),
+  customSoundRow: $('customSoundRow'), customSoundFile: $('customSoundFile'),
+  customSoundStatus: $('customSoundStatus'), clearCustomSound: $('clearCustomSound'),
+  testSound: $('testSoundButton'),
   permission: $('permissionButton'), runtimeMain: $('runtimeMain'), runtimeElapsed: $('runtimeElapsed'),
   wakeStatus: $('wakeStatus'), runtimeCard: document.querySelector('.runtime-card'),
   livePill: document.querySelector('.live-pill'), toast: $('toast'), install: $('installButton'),
@@ -34,6 +38,8 @@ let state = {
   intervalSeconds: 30,
   soundEnabled: true,
   notificationEnabled: true,
+  alertTone: 'ringtone',
+  alertDurationSeconds: 8,
   keepAwake: true,
 };
 let timerTimeout = null;
@@ -43,6 +49,11 @@ let audioContext = null;
 let installPrompt = null;
 let toastTimeout = null;
 let swRegistration = null;
+let activeAlertAudio = null;
+let activeAlertTimer = null;
+let activeOscillators = [];
+let customAudioUrl = null;
+let customAudioName = '';
 
 function loadState() {
   try {
@@ -50,6 +61,8 @@ function loadState() {
     state.intervalSeconds = clamp(Number(saved.intervalSeconds) || 30, 5, 3600);
     state.soundEnabled = saved.soundEnabled !== false;
     state.notificationEnabled = saved.notificationEnabled !== false;
+    state.alertTone = ['ringtone', 'alarm', 'chime', 'custom'].includes(saved.alertTone) ? saved.alertTone : 'ringtone';
+    state.alertDurationSeconds = [4, 8, 10, 12].includes(Number(saved.alertDurationSeconds)) ? Number(saved.alertDurationSeconds) : 8;
     state.keepAwake = saved.keepAwake !== false;
     state.remindersToday = saved.countDate === DAY_KEY() ? Math.max(0, Number(saved.remindersToday) || 0) : 0;
     state.countDate = DAY_KEY();
@@ -66,6 +79,8 @@ function persist() {
     intervalSeconds: state.intervalSeconds,
     soundEnabled: state.soundEnabled,
     notificationEnabled: state.notificationEnabled,
+    alertTone: state.alertTone,
+    alertDurationSeconds: state.alertDurationSeconds,
     keepAwake: state.keepAwake,
     remindersToday: state.remindersToday,
     countDate: state.countDate,
@@ -158,7 +173,8 @@ async function sendNotification(stage) {
     badge: './icons/icon-192.png',
     tag: `stand-sit-${Date.now()}`,
     renotify: false,
-    vibrate: [120, 60, 120],
+    silent: false,
+    vibrate: [180, 90, 180, 90, 180],
     data: { url: './' },
   };
   try {
@@ -187,7 +203,185 @@ function unlockAudio() {
   } catch (error) { console.warn('Audio could not be prepared:', error); }
 }
 
-function playChime() {
+function stopAlertPlayback() {
+  if (activeAlertTimer) {
+    clearTimeout(activeAlertTimer);
+    activeAlertTimer = null;
+  }
+  if (activeAlertAudio) {
+    try { activeAlertAudio.pause(); activeAlertAudio.currentTime = 0; } catch (_) { /* already stopped */ }
+    activeAlertAudio = null;
+  }
+  activeOscillators.forEach((oscillator) => {
+    try { oscillator.stop(); } catch (_) { /* oscillator already ended */ }
+  });
+  activeOscillators = [];
+}
+
+function openSoundDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('Local audio storage is not available in this browser.'));
+      return;
+    }
+    const request = indexedDB.open('stand-sit-reminder-audio', 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains('sounds')) request.result.createObjectStore('sounds');
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Could not open local audio storage.'));
+  });
+}
+
+async function saveCustomAudio(file) {
+  const database = await openSoundDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = database.transaction('sounds', 'readwrite');
+    transaction.objectStore('sounds').put(file, 'custom-ringtone');
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not save the audio file.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Audio save was cancelled.'));
+  });
+  database.close();
+}
+
+async function readCustomAudio() {
+  const database = await openSoundDatabase();
+  const result = await new Promise((resolve, reject) => {
+    const request = database.transaction('sounds', 'readonly').objectStore('sounds').get('custom-ringtone');
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error('Could not read the saved audio.'));
+  });
+  database.close();
+  return result;
+}
+
+async function deleteCustomAudio() {
+  const database = await openSoundDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = database.transaction('sounds', 'readwrite');
+    transaction.objectStore('sounds').delete('custom-ringtone');
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not remove the audio file.'));
+  });
+  database.close();
+}
+
+function setCustomAudio(blob, name) {
+  if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+  customAudioUrl = blob ? URL.createObjectURL(blob) : null;
+  customAudioName = name || (blob && blob.name) || 'Custom audio';
+  els.customSoundStatus.textContent = blob ? `Selected: ${customAudioName}` : 'No personal audio selected.';
+  updateSoundControls();
+}
+
+async function restoreCustomAudio() {
+  try {
+    const blob = await readCustomAudio();
+    if (blob) setCustomAudio(blob, blob.name || 'Saved audio file');
+  } catch (error) {
+    console.info('No stored personal alert sound:', error.message);
+  }
+}
+
+function updateSoundControls() {
+  els.soundOptions.hidden = !state.soundEnabled;
+  els.soundStyle.value = state.alertTone;
+  els.soundDuration.value = String(state.alertDurationSeconds);
+  els.customSoundRow.hidden = state.alertTone !== 'custom';
+  els.testSound.disabled = !state.soundEnabled;
+  if (state.alertTone === 'custom' && !customAudioUrl) {
+    els.customSoundStatus.textContent = 'Choose an audio file from your device to use it.';
+  }
+}
+
+function scheduleTone(frequencies, startAt, duration, waveform, volume) {
+  frequencies.forEach((frequency) => {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(frequency, startAt);
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.linearRampToValueAtTime(volume, startAt + 0.025);
+    gain.gain.setValueAtTime(volume, Math.max(startAt + 0.03, startAt + duration - 0.07));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(startAt);
+    oscillator.stop(startAt + duration + 0.02);
+    activeOscillators.push(oscillator);
+  });
+}
+
+async function playGeneratedAlert(tone, durationMs) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) {
+    showToast('This browser cannot play the selected sound. Try a supported browser.');
+    return;
+  }
+  if (!audioContext) audioContext = new AudioCtx();
+  if (audioContext.state === 'suspended') await audioContext.resume();
+
+  const now = audioContext.currentTime + 0.06;
+  const end = now + durationMs / 1000;
+  if (tone === 'ringtone') {
+    // Classic two-frequency phone-style ringing in clear on/off bursts.
+    for (let at = now; at < end; at += 0.95) {
+      scheduleTone([440, 480], at, Math.min(0.48, end - at), 'sine', 0.105);
+    }
+  } else if (tone === 'alarm') {
+    // Alternating urgent pulses without an excessively harsh square wave.
+    let index = 0;
+    for (let at = now; at < end; at += 0.58) {
+      scheduleTone([index % 2 === 0 ? 740 : 980], at, Math.min(0.42, end - at), 'triangle', 0.14);
+      index += 1;
+    }
+  } else {
+    // A longer repeating three-note chime.
+    const notes = [659, 784, 988];
+    let index = 0;
+    for (let at = now; at < end; at += 1.38) {
+      notes.forEach((frequency, noteIndex) => {
+        const noteAt = at + noteIndex * 0.38;
+        if (noteAt < end) scheduleTone([frequency], noteAt, Math.min(0.30, end - noteAt), 'sine', 0.105);
+      });
+      index += 1;
+    }
+  }
+  activeAlertTimer = setTimeout(stopAlertPlayback, durationMs + 180);
+}
+
+async function playAlertSound() {
+  if (!state.soundEnabled) return;
+  stopAlertPlayback();
+  // Never let a long alert spill into the next configured reminder.
+  const durationMs = Math.max(500, Math.min(
+    state.alertDurationSeconds * 1000,
+    state.intervalSeconds * 1000 - 250
+  ));
+
+  if (state.alertTone === 'custom' && customAudioUrl) {
+    const player = new Audio(customAudioUrl);
+    player.preload = 'auto';
+    player.volume = 0.95;
+    activeAlertAudio = player;
+    try {
+      await player.play();
+      activeAlertTimer = setTimeout(stopAlertPlayback, durationMs);
+      player.addEventListener('ended', stopAlertPlayback, { once: true });
+      return;
+    } catch (error) {
+      console.warn('Custom audio could not play:', error);
+      showToast('Your audio file could not be played. Using the ringtone-style alert instead.');
+    }
+  } else if (state.alertTone === 'custom') {
+    showToast('Choose an audio file first. Playing the ringtone-style alert for now.');
+  }
+
+  await playGeneratedAlert(state.alertTone === 'custom' ? 'ringtone' : state.alertTone, durationMs);
+}
+
+function stageDetails(stage) {
   if (!state.soundEnabled) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -228,7 +422,7 @@ function fireReminder(stage) {
     state.remindersToday = 1;
   }
   persist();
-  playChime();
+  playAlertSound();
   sendNotification(stage);
   els.moveSymbol.textContent = info.symbol;
   els.moveLabel.textContent = info.label;
@@ -364,6 +558,7 @@ function pauseSession() {
   state.paused = true;
   clearTimeout(timerTimeout);
   clearInterval(displayInterval);
+  stopAlertPlayback();
   releaseWakeLock();
   updateDisplay();
 }
@@ -384,6 +579,7 @@ function resumeSession() {
 function stopSession() {
   clearTimeout(timerTimeout);
   clearInterval(displayInterval);
+  stopAlertPlayback();
   state.running = false;
   state.paused = false;
   state.nextAt = null;
@@ -454,6 +650,8 @@ function init() {
   els.interval.value = state.intervalSeconds;
   els.sound.checked = state.soundEnabled;
   els.notification.checked = state.notificationEnabled;
+  updateSoundControls();
+  restoreCustomAudio();
   document.querySelectorAll('.preset').forEach((button) => button.classList.toggle('selected', Number(button.dataset.seconds) === state.intervalSeconds));
   els.cycleCount.textContent = `${state.remindersToday} ${state.remindersToday === 1 ? 'reminder' : 'reminders'} today`;
   updateNotificationStatus();
@@ -466,7 +664,62 @@ function init() {
   els.interval.addEventListener('change', updateInterval);
   els.interval.addEventListener('keydown', (event) => { if (event.key === 'Enter') { updateInterval(); els.interval.blur(); } });
   document.querySelectorAll('.preset').forEach((button) => button.addEventListener('click', () => { els.interval.value = button.dataset.seconds; updateInterval(); }));
-  els.sound.addEventListener('change', () => { state.soundEnabled = els.sound.checked; persist(); });
+  els.sound.addEventListener('change', () => {
+    state.soundEnabled = els.sound.checked;
+    if (!state.soundEnabled) stopAlertPlayback();
+    persist();
+    updateSoundControls();
+  });
+  els.soundStyle.addEventListener('change', () => {
+    state.alertTone = els.soundStyle.value;
+    persist();
+    updateSoundControls();
+  });
+  els.soundDuration.addEventListener('change', () => {
+    state.alertDurationSeconds = Number(els.soundDuration.value);
+    persist();
+  });
+  els.customSoundFile.addEventListener('change', async () => {
+    const file = els.customSoundFile.files && els.customSoundFile.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('audio/')) {
+      showToast('Please choose an audio file.');
+      els.customSoundFile.value = '';
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      showToast('Please choose an audio file smaller than 15 MB.');
+      els.customSoundFile.value = '';
+      return;
+    }
+    setCustomAudio(file, file.name);
+    state.alertTone = 'custom';
+    els.soundStyle.value = 'custom';
+    try {
+      await saveCustomAudio(file);
+      showToast('Your audio file has been saved on this device.');
+    } catch (error) {
+      console.warn('Could not persist custom audio:', error);
+      showToast('Audio selected for this session, but this browser could not save it for next time.');
+    }
+    updateSoundControls();
+    persist();
+  });
+  els.clearCustomSound.addEventListener('click', async () => {
+    stopAlertPlayback();
+    setCustomAudio(null, '');
+    els.customSoundFile.value = '';
+    try { await deleteCustomAudio(); } catch (error) { console.info('Could not clear stored audio:', error.message); }
+    if (state.alertTone === 'custom') state.alertTone = 'ringtone';
+    els.soundStyle.value = state.alertTone;
+    updateSoundControls();
+    persist();
+    showToast('Personal audio removed.');
+  });
+  els.testSound.addEventListener('click', () => {
+    unlockAudio();
+    playAlertSound();
+  });
   els.notification.addEventListener('change', async () => {
     state.notificationEnabled = els.notification.checked;
     persist();

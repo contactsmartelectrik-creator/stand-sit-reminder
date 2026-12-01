@@ -6,7 +6,10 @@ A responsive, installable Progressive Web App (PWA) for alternating stand-up and
 
 - Defaults to **30 seconds per position**, with a custom interval from 5 to 3,600 seconds.
 - Immediately sends a **Stand up** prompt when a session starts, then alternates **Sit down → Stand up** at the selected interval.
-- Optional sound chime and browser/phone notifications (both enabled by default).
+- Longer sound alerts with selectable ringtone-style ring, urgent alarm, long chime, or a personal audio file.
+- Configurable alert length (4, 8, 10, or 12 seconds; automatically shortened if needed to avoid overlapping the next reminder).
+- Personal audio file selection from the device, stored locally in the browser for future sessions.
+- Browser/phone notifications with the device's normal notification sound and vibration settings.
 - Start, pause, resume, and stop controls.
 - Saves interval and alert preferences on each device.
 - Shows reminders sent today and session elapsed time.
@@ -55,3 +58,10 @@ Upload the **contents** of this folder to any static HTTPS host. No build step o
 - The service worker caches the app shell for offline reopening.
 - `app.js` stores preferences in `localStorage` under `stand-sit-reminder-v1`.
 - Notification permission must be granted by the user. Browsers generally require HTTPS (localhost is treated as a secure development origin).
+
+
+## Alert sounds (v1.0.1)
+
+The app now provides a longer ringtone-style ring, an urgent alarm pattern, a long chime, and an option to choose an audio file from the device. The selected local audio file is stored in the browser's IndexedDB on that device.
+
+A website cannot open or control the phone's native ringtone picker, read the device's private ringtone library, or set a custom sound for operating-system notifications. The app can play its own sound while the page is active; the sound used by a system notification remains controlled by Android, iOS, Windows, and browser notification settings. Browser background restrictions still apply.
