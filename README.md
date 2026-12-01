@@ -1,37 +1,57 @@
-# Stand / Sit Reminder
+# Stand / Sit Reminder — first working version
 
-A small installable Progressive Web App (PWA) that alternates stand-up and sit-down reminders.
+A responsive, installable Progressive Web App (PWA) for alternating stand-up and sit-down reminders.
 
-## Run locally
+## Included in this version
 
-Open this repository with a local static web server. For example, with Python 3:
-
-```bash
-python -m http.server 8000
-```
-
-Then open http://localhost:8000.
-
-## Deploy
-
-This is a static site. Publish the repository root to any HTTPS static host, or enable GitHub Pages from the `main` branch and `/(root)`.
-
-## Features
-
-- Starts with an immediate **Stand up** prompt, then alternates **Sit down** and **Stand up**.
-- Custom interval from 5 to 3,600 seconds (30 seconds by default).
-- Sound chime and browser / phone notifications.
+- Defaults to **30 seconds per position**, with a custom interval from 5 to 3,600 seconds.
+- Immediately sends a **Stand up** prompt when a session starts, then alternates **Sit down → Stand up** at the selected interval.
+- Optional sound chime and browser/phone notifications (both enabled by default).
 - Start, pause, resume, and stop controls.
-- Saves interval, alert preferences, and daily reminder count on the current device.
-- Service worker caches the app shell for offline reopening.
+- Saves interval and alert preferences on each device.
+- Shows reminders sent today and session elapsed time.
+- Works offline after the app shell has loaded once.
+- Requests a Screen Wake Lock where supported while the app is visible and running.
 
-## Runtime note
+## Important: what “24/7” means in this first version
 
-This is a web app, not a native background service. Keep the app open for dependable timer operation. Browsers may throttle background pages, and no web app can run while the device is asleep or powered off. This version does not guarantee reminders every 30 seconds while fully closed.
+This is a web app, not a native background service. **Keep the app open for continuous 30-second timing.** Browsers and mobile operating systems can throttle or suspend a page when it is in the background, the browser is closed, or the device sleeps. A screen wake lock can help keep the screen awake while the page is visible; it does not guarantee background execution.
 
-## Files
+Notifications are sent by the running page through the service worker. This version does not include a push-notification server or native Android/iOS background service, so it cannot promise reminders every 30 seconds while the app is fully closed. The next step for stronger background delivery is a native companion (especially an Android foreground service) and platform-specific notification scheduling; exact 30-second delivery still depends on OS policies.
 
-- `index.html` — application UI, styles, and reminder logic
-- `sw.js` — offline app shell and notification click handling
-- `manifest.webmanifest` — install metadata
-- `icons/icon.svg` — app icon
+Settings are stored locally on each device and are **not synced** between devices in this version.
+
+## Run on Windows
+
+1. Extract the ZIP file to a folder.
+2. Make sure Python 3 is installed.
+3. Double-click `START-WINDOWS.bat`.
+4. Your browser should open `http://localhost:8000`. If it does not, open that address manually.
+5. In Chrome or Edge, choose the install icon in the address bar or use the browser menu → **Install app**.
+6. Allow notifications when asked, then press **Start session**.
+
+The local server window must remain open while using this local version. Close it to stop the server.
+
+## Install on Android
+
+To install on Android, first put this folder on an HTTPS static host (for example, GitHub Pages or Netlify). Open the HTTPS address in Chrome, choose **Install app** or **Add to Home screen**, open the installed app, allow notifications, and start a session. Keep the app open for the most reliable interval timing.
+
+## Install on iPhone / iPad
+
+1. Host the folder at an HTTPS address.
+2. Open that address in Safari.
+3. Tap **Share → Add to Home Screen**.
+4. Open the new Home Screen app, enable notifications when asked, and start a session.
+
+Web Push notifications for Home Screen web apps are supported on iOS/iPadOS 16.4 and later. This project currently uses local page-timer reminders rather than a remote push scheduler, so the same background-timing limitation still applies.
+
+## Publish the folder
+
+Upload the **contents** of this folder to any static HTTPS host. No build step or package installation is required. The `index.html` file must be at the site root. The service worker scope is the folder where the app is hosted.
+
+## Developer notes
+
+- Plain HTML, CSS, and JavaScript; no build system or third-party runtime dependencies.
+- The service worker caches the app shell for offline reopening.
+- `app.js` stores preferences in `localStorage` under `stand-sit-reminder-v1`.
+- Notification permission must be granted by the user. Browsers generally require HTTPS (localhost is treated as a secure development origin).

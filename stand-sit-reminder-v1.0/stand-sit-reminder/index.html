@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a18">
+  <meta name="description" content="A simple stand-up and sit-down reminder that alternates on your schedule.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>Stand / Sit — Movement reminders</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Stand Sit home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+        <span>stand<span class="brand-slash">/</span>sit</span>
+      </a>
+      <div class="top-actions">
+        <span class="live-pill"><span class="live-dot"></span><span id="statusText">Ready when you are</span></span>
+        <button class="icon-button" id="installButton" type="button" hidden aria-label="Install app" title="Install app">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="intro">
+        <p class="eyebrow">A LITTLE MOVEMENT, OFTEN</p>
+        <h1>Break the stillness.<br><span>Find your rhythm.</span></h1>
+        <p class="intro-copy">A gentle nudge to change position throughout your day. Set your pace and let the app handle the reminders.</p>
+      </section>
+
+      <section class="timer-card" aria-labelledby="timerHeading">
+        <div class="timer-topline">
+          <div>
+            <p class="eyebrow" id="timerHeading">YOUR NEXT MOVE</p>
+            <p class="timer-context" id="timerContext">Start a session to begin alternating</p>
+          </div>
+          <span class="cycle-badge"><span class="cycle-icon">↻</span><span id="cycleCount">0 reminders today</span></span>
+        </div>
+
+        <div class="timer-content">
+          <div class="timer-ring" id="timerRing" style="--progress: 0deg">
+            <div class="timer-ring-inner">
+              <div class="move-symbol" id="moveSymbol" aria-hidden="true">↟</div>
+              <div class="move-label" id="moveLabel">READY</div>
+              <div class="countdown" id="countdown" aria-live="off">--:--</div>
+              <div class="countdown-caption" id="countdownCaption">until your next reminder</div>
+            </div>
+          </div>
+          <div class="move-explainer">
+            <span class="next-label">UP NEXT</span>
+            <h2 id="upNext">Stand up</h2>
+            <p id="moveDescription">Your first reminder will appear as soon as you start.</p>
+            <div class="phase-track" aria-label="Reminder sequence">
+              <span class="phase-step active" id="phaseStand"><span class="phase-dot"></span>Stand up</span>
+              <span class="phase-line"></span>
+              <span class="phase-step" id="phaseSit"><span class="phase-dot"></span>Sit down</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="timer-controls">
+          <button class="primary-button" id="startButton" type="button"><span class="button-icon">▶</span> Start session</button>
+          <button class="secondary-button" id="pauseButton" type="button" disabled><span class="button-icon">Ⅱ</span> Pause</button>
+          <button class="text-button" id="stopButton" type="button" disabled>Stop</button>
+        </div>
+        <p class="session-note" id="sessionNote"><span class="note-spark">✳</span> Your first prompt is “Stand up”. After that, the reminders alternate.</p>
+      </section>
+
+      <section class="settings-grid" aria-label="Reminder settings">
+        <article class="settings-card interval-card">
+          <div class="card-heading">
+            <div class="heading-icon interval-icon">◷</div>
+            <div><p class="eyebrow">YOUR PACE</p><h2>Reminder interval</h2></div>
+          </div>
+          <p class="setting-description">How long should each position last?</p>
+          <div class="interval-input-row">
+            <label class="sr-only" for="intervalInput">Interval in seconds</label>
+            <input id="intervalInput" type="number" inputmode="numeric" min="5" max="3600" step="1" value="30">
+            <span class="input-unit">seconds</span>
+          </div>
+          <div class="preset-row" aria-label="Interval presets">
+            <button class="preset" type="button" data-seconds="30">30 sec</button>
+            <button class="preset" type="button" data-seconds="60">1 min</button>
+            <button class="preset" type="button" data-seconds="300">5 min</button>
+          </div>
+          <p class="field-hint" id="intervalHint">Choose 5–3,600 seconds. Changes apply to the next countdown.</p>
+        </article>
+
+        <article class="settings-card alert-card">
+          <div class="card-heading">
+            <div class="heading-icon alert-icon">⌁</div>
+            <div><p class="eyebrow">DON'T MISS A BEAT</p><h2>Alerts</h2></div>
+          </div>
+          <p class="setting-description">Choose how the app gets your attention.</p>
+          <label class="toggle-row">
+            <span class="toggle-copy"><span class="toggle-title">Sound alert</span><span class="toggle-subtitle">A short chime on each reminder</span></span>
+            <input id="soundToggle" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-copy"><span class="toggle-title">Desktop / phone notification</span><span class="toggle-subtitle" id="notificationStatus">Allow notifications to show alerts</span></span>
+            <input id="notificationToggle" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+          </label>
+          <button class="permission-button" id="permissionButton" type="button">Enable notifications</button>
+        </article>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="tip-card">
+          <div class="tip-star">✳</div>
+          <div><p class="eyebrow">A QUICK REMINDER</p><h2>Small resets add up.</h2><p>Keep the movement comfortable. Stand, stretch gently, then sit back down when the next reminder arrives.</p></div>
+        </article>
+        <article class="runtime-card">
+          <div class="runtime-heading"><span class="runtime-indicator"></span><span>SESSION STATUS</span></div>
+          <div class="runtime-main" id="runtimeMain">Not running</div>
+          <div class="runtime-foot"><span id="runtimeElapsed">Session time: 00:00:00</span><span id="wakeStatus">Screen wake: off</span></div>
+          <p class="runtime-disclaimer">Keep this app open for continuous 30-second timing. Browsers may pause timers in the background or when your device sleeps.</p>
+        </article>
+      </section>
+
+      <section class="install-help" id="installHelp">
+        <div class="install-help-icon">⌘</div>
+        <div class="install-help-copy"><h2>Take it with you</h2><p>Install this app on each device for a full-screen experience. Your settings are saved on that device.</p></div>
+        <button class="outline-button" id="installHelpButton" type="button">Install app</button>
+      </section>
+    </main>
+
+    <footer>
+      <span>stand<span class="brand-slash">/</span>sit</span>
+      <span>One small change at a time.</span>
+      <button class="footer-link" id="helpButton" type="button">How it works</button>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="helpDialog" class="help-dialog">
+    <form method="dialog"><button class="dialog-close" aria-label="Close">×</button></form>
+    <p class="eyebrow">A NOTE ABOUT 24/7 USE</p>
+    <h2>Designed for a session that stays open</h2>
+    <p>This first version is an installable web app. It can play sound and show notifications while its page is running. It also asks the device to keep the screen awake when supported.</p>
+    <p>Web browsers do not guarantee a timer every 30 seconds after the app is closed, the browser is suspended, or the device sleeps. For reliable reminders while the app is fully closed, a native app with an operating-system background service is the next step.</p>
+    <p>On iPhone, install the app to your Home Screen before enabling web notifications. On every device, allow notifications in the browser and operating-system settings.</p>
+    <form method="dialog"><button class="primary-button dialog-ok">Got it</button></form>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
