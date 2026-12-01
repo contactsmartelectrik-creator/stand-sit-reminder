@@ -1,21 +1,37 @@
 # Stand / Sit Reminder
 
-This repository is the GitHub home for the Stand / Sit Reminder project.
+A small installable Progressive Web App (PWA) that alternates stand-up and sit-down reminders.
 
-## Project status
+## Run locally
 
-- Repository initialized on `main`.
-- The first working app package is available in the accompanying ChatGPT conversation as `stand-sit-reminder-v1.0.zip`.
-- The source files have **not yet been committed to this repository**. The README-only commit is an initialization, not a complete source-code upload.
+Open this repository with a local static web server. For example, with Python 3:
 
-## Version 1.0 overview
+```bash
+python -m http.server 8000
+```
 
-The app is a responsive, installable Progressive Web App (PWA) for alternating stand-up and sit-down reminders. It includes a configurable interval (5–3,600 seconds; default 30), sound and browser notifications, start/pause/resume/stop controls, a daily reminder counter, local settings storage, offline app-shell caching, and a Screen Wake Lock request where supported.
+Then open http://localhost:8000.
 
-## Runtime limitation
+## Deploy
 
-This is a web app, not a native background service. Keep the app open for continuous interval timing. Browsers and mobile operating systems can throttle or suspend pages when backgrounded, closed, or when a device sleeps. This version does not guarantee reminders every 30 seconds while fully closed.
+This is a static site. Publish the repository root to any HTTPS static host, or enable GitHub Pages from the `main` branch and `/(root)`.
 
-## Planned repository structure
+## Features
 
-The full source package should be committed here with its HTML, CSS, JavaScript, service worker, web manifest, icon assets, Windows launcher, and installation instructions.
+- Starts with an immediate **Stand up** prompt, then alternates **Sit down** and **Stand up**.
+- Custom interval from 5 to 3,600 seconds (30 seconds by default).
+- Sound chime and browser / phone notifications.
+- Start, pause, resume, and stop controls.
+- Saves interval, alert preferences, and daily reminder count on the current device.
+- Service worker caches the app shell for offline reopening.
+
+## Runtime note
+
+This is a web app, not a native background service. Keep the app open for dependable timer operation. Browsers may throttle background pages, and no web app can run while the device is asleep or powered off. This version does not guarantee reminders every 30 seconds while fully closed.
+
+## Files
+
+- `index.html` — application UI, styles, and reminder logic
+- `sw.js` — offline app shell and notification click handling
+- `manifest.webmanifest` — install metadata
+- `icons/icon.svg` — app icon

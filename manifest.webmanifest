@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "Stand / Sit Reminder",
+  "short_name": "Stand / Sit",
+  "description": "Alternating stand-up and sit-down reminders.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101a18",
+  "theme_color": "#101a18",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
